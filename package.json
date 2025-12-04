@@ -1,0 +1,33 @@
+{
+  "name": "edupaper-mcp",
+  "version": "1.0.0",
+  "description": "A Model Context Protocol (MCP) server for generating exam papers and questions.",
+  "author": "str1ct",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "edupaper-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "dev": "ts-node-esm src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.24.2",
+    "axios": "^1.13.2",
+    "commander": "^12.0.0",
+    "docx": "^9.5.1",
+    "form-data": "^4.0.5",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/form-data": "^2.2.1",
+    "@types/node": "^22.19.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}
