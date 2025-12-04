@@ -48,14 +48,14 @@ export class DocxGenerator {
     );
 
     // Save debug markdown file
-    try {
-      const debugFileName = `debug_exam_${Date.now()}.md`;
-      const debugFilePath = path.resolve(process.cwd(), debugFileName);
-      await fs.writeFile(debugFilePath, markdown, "utf-8");
-      console.log(`[Debug] Markdown saved to: ${debugFilePath}`);
-    } catch (error) {
-      console.error("Failed to save debug markdown:", error);
-    }
+    // try {
+    //   const debugFileName = `debug_exam_${Date.now()}.md`;
+    //   const debugFilePath = path.resolve(process.cwd(), debugFileName);
+    //   await fs.writeFile(debugFilePath, markdown, "utf-8");
+    //   console.log(`[Debug] Markdown saved to: ${debugFilePath}`);
+    // } catch (error) {
+    //   console.error("Failed to save debug markdown:", error);
+    // }
 
     // Convert Markdown to DOCX
     const doc = await markdownDocx(markdown, {
@@ -100,9 +100,22 @@ export class DocxGenerator {
     questions.forEach((q, index) => {
       // Question Content
       // Combine index and content
-      sectionMd += `**${index + 1}.** ${q.content} ${
-        q.points ? `*(${q.points}分)*` : ""
-      }\n\n`;
+
+      // Ensure math delimiters have spaces around them for better parsing
+      let content = this.ensureMathDelimitersSpaces(q.content);
+
+      // Move points to a new line if content ends with block math to avoid breaking it
+      let pointsText = q.points ? ` *(${q.points}分)*` : "";
+
+      // Check if content ends with block math $$...$$
+      // Using a simple check. Regex might be better but this is a heuristic.
+      if (content.trim().endsWith("$$")) {
+        content += "\n" + pointsText;
+      } else {
+        content += pointsText;
+      }
+
+      sectionMd += `**${index + 1}.** ${content}\n\n`;
 
       // Options or Space based on type
       if (
@@ -113,9 +126,10 @@ export class DocxGenerator {
           q.options.forEach((opt, optIndex) => {
             const label = String.fromCharCode(65 + optIndex); // A, B, C...
             // Remove existing label if present
-            const cleanOpt = opt
-              .replace(/^[A-Za-z]\s*[.、．\)]?\s*/, "")
-              .trim();
+            let cleanOpt = opt.replace(/^[A-Za-z]\s*[.、．\)]?\s*/, "").trim();
+
+            // Ensure math delimiters have spaces in options too
+            cleanOpt = this.ensureMathDelimitersSpaces(cleanOpt);
 
             // Using simple text line for options
             sectionMd += `${label}. ${cleanOpt}\n\n`;
@@ -132,9 +146,39 @@ export class DocxGenerator {
         sectionMd += `\n\n\n__________________________________________________________________________\n\n`;
       }
 
+      // Add answer if provided
+      if (q.answer) {
+        const answerContent = this.ensureMathDelimitersSpaces(q.answer);
+        sectionMd += `**答案：** ${answerContent}\n\n`;
+      }
+
       sectionMd += `\n`; // Spacer between questions
     });
 
     return sectionMd;
+  }
+
+  private static ensureMathDelimitersSpaces(text: string): string {
+    // 1. Replace $$ with a placeholder to protect them
+    const BLOCK_MATH_PLACEHOLDER = "___BLOCK_MATH_DD___";
+    // Use split/join for replacing all occurrences safely
+    let processed = text.split("$$").join(BLOCK_MATH_PLACEHOLDER);
+
+    // 2. Handle single $
+    // Add space before $ if not present (and not at start)
+    processed = processed.replace(/([^\s])\$/g, "$1 $");
+    // Add space after $ if not present (and not at end)
+    processed = processed.replace(/\$([^\s])/g, "$ $1");
+
+    // 3. Restore $$ from placeholder
+    processed = processed.split(BLOCK_MATH_PLACEHOLDER).join("$$");
+
+    // 4. Handle double $$
+    // Add space before $$ if not present
+    processed = processed.replace(/([^\s])\$\$/g, "$1 $$$$");
+    // Add space after $$ if not present
+    processed = processed.replace(/\$\$([^\s])/g, "$$$$ $1");
+
+    return processed;
   }
 }

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -6,7 +7,7 @@ import { QuestionType } from "./types.js";
 import { Uploader } from "./services/uploader.js";
 const server = new McpServer({
     name: "edupaper-mcp",
-    version: "1.0.0",
+    version: "1.0.5",
 });
 // Define Question Schema for Zod validation
 const QuestionSchema = z.object({
@@ -15,7 +16,10 @@ const QuestionSchema = z.object({
         .string()
         .describe("Question content in Markdown format. Support LaTeX math formulas (inline $...$ or block $$...$$)."),
     options: z.array(z.string()).optional(),
-    answer: z.string().optional(),
+    answer: z
+        .string()
+        .describe("The answer to the question, which will be displayed below the question.")
+        .optional(),
     points: z.number().optional(),
 });
 server.tool("generate_exam_paper", {
