@@ -1,42 +1,50 @@
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, } from "docx";
+import { Packer } from "docx";
 import { QuestionType } from "../types.js";
+import markdownDocx from "markdown-docx";
+import fs from "fs/promises";
+import path from "path";
 export class DocxGenerator {
     static async generate(title, questions) {
-        const children = [];
+        let markdown = "";
         // Title
-        children.push(new Paragraph({
-            text: title,
-            heading: HeadingLevel.TITLE,
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 400 },
-        }));
+        markdown += `# ${title}\n\n`;
         // Group questions by type for better structure
         const groupedQuestions = this.groupQuestionsByType(questions);
-        // Render Sections
-        this.addSection(children, "一、名词解释", groupedQuestions[QuestionType.NOUN_EXPLANATION]);
-        this.addSection(children, "二、单选题", groupedQuestions[QuestionType.SINGLE_CHOICE]);
-        this.addSection(children, "三、多选题", groupedQuestions[QuestionType.MULTIPLE_CHOICE]);
-        this.addSection(children, "四、判断题", groupedQuestions[QuestionType.TRUE_FALSE]);
-        this.addSection(children, "五、填空题", groupedQuestions[QuestionType.FILL_IN_BLANK]);
-        this.addSection(children, "六、简答题", groupedQuestions[QuestionType.SHORT_ANSWER]);
-        const doc = new Document({
-            sections: [
-                {
-                    properties: {},
-                    children: children,
-                },
-            ],
+        // Render Sections to Markdown
+        markdown += this.generateSectionMarkdown("一、单选题", groupedQuestions[QuestionType.SINGLE_CHOICE]);
+        markdown += this.generateSectionMarkdown("二、多选题", groupedQuestions[QuestionType.MULTIPLE_CHOICE]);
+        markdown += this.generateSectionMarkdown("三、判断题", groupedQuestions[QuestionType.TRUE_FALSE]);
+        markdown += this.generateSectionMarkdown("四、填空题", groupedQuestions[QuestionType.FILL_IN_BLANK]);
+        markdown += this.generateSectionMarkdown("五、名词解释", groupedQuestions[QuestionType.NOUN_EXPLANATION]);
+        markdown += this.generateSectionMarkdown("六、简答题", groupedQuestions[QuestionType.SHORT_ANSWER]);
+        markdown += this.generateSectionMarkdown("七、计算题", groupedQuestions[QuestionType.CALCULATION]);
+        // Save debug markdown file
+        try {
+            const debugFileName = `debug_exam_${Date.now()}.md`;
+            const debugFilePath = path.resolve(process.cwd(), debugFileName);
+            await fs.writeFile(debugFilePath, markdown, "utf-8");
+            console.log(`[Debug] Markdown saved to: ${debugFilePath}`);
+        }
+        catch (error) {
+            console.error("Failed to save debug markdown:", error);
+        }
+        // Convert Markdown to DOCX
+        const doc = await markdownDocx(markdown, {
+            math: {
+                engine: "katex",
+            },
         });
         return await Packer.toBuffer(doc);
     }
     static groupQuestionsByType(questions) {
         const groups = {
-            [QuestionType.NOUN_EXPLANATION]: [],
             [QuestionType.SINGLE_CHOICE]: [],
             [QuestionType.MULTIPLE_CHOICE]: [],
             [QuestionType.TRUE_FALSE]: [],
             [QuestionType.FILL_IN_BLANK]: [],
             [QuestionType.SHORT_ANSWER]: [],
+            [QuestionType.NOUN_EXPLANATION]: [],
+            [QuestionType.CALCULATION]: [],
         };
         questions.forEach((q) => {
             if (groups[q.type]) {
@@ -45,67 +53,40 @@ export class DocxGenerator {
         });
         return groups;
     }
-    static addSection(docChildren, sectionTitle, questions) {
+    static generateSectionMarkdown(sectionTitle, questions) {
         if (!questions || questions.length === 0)
-            return;
-        // Section Title
-        docChildren.push(new Paragraph({
-            text: sectionTitle,
-            heading: HeadingLevel.HEADING_1,
-            spacing: { before: 200, after: 200 },
-        }));
+            return "";
+        let sectionMd = `## ${sectionTitle}\n\n`;
         questions.forEach((q, index) => {
-            // Question Text
-            docChildren.push(new Paragraph({
-                children: [
-                    new TextRun({
-                        text: `${index + 1}. ${q.content}`,
-                        bold: true,
-                        size: 24, // 12pt
-                    }),
-                    new TextRun({
-                        text: q.points ? ` (${q.points}分)` : "",
-                        size: 20,
-                        italics: true,
-                    }),
-                ],
-                spacing: { before: 100, after: 100 },
-            }));
+            // Question Content
+            // Combine index and content
+            sectionMd += `**${index + 1}.** ${q.content} ${q.points ? `*(${q.points}分)*` : ""}\n\n`;
             // Options or Space based on type
             if (q.type === QuestionType.SINGLE_CHOICE ||
                 q.type === QuestionType.MULTIPLE_CHOICE) {
                 if (q.options) {
                     q.options.forEach((opt, optIndex) => {
                         const label = String.fromCharCode(65 + optIndex); // A, B, C...
-                        docChildren.push(new Paragraph({
-                            text: `    ${label}. ${opt}`,
-                            spacing: { after: 50 },
-                        }));
+                        // Remove existing label if present
+                        const cleanOpt = opt
+                            .replace(/^[A-Za-z]\s*[.、．\)]?\s*/, "")
+                            .trim();
+                        // Using simple text line for options
+                        sectionMd += `${label}. ${cleanOpt}\n\n`;
                     });
                 }
             }
             else if (q.type === QuestionType.TRUE_FALSE) {
-                docChildren.push(new Paragraph({
-                    text: "    (   ) 正确    (   ) 错误",
-                    spacing: { after: 50 },
-                }));
+                sectionMd += `(   ) 正确    (   ) 错误\n\n`;
             }
             else if (q.type === QuestionType.SHORT_ANSWER ||
-                q.type === QuestionType.NOUN_EXPLANATION) {
+                q.type === QuestionType.NOUN_EXPLANATION ||
+                q.type === QuestionType.CALCULATION) {
                 // Add blank lines for answer
-                docChildren.push(new Paragraph({ text: "" }));
-                docChildren.push(new Paragraph({ text: "" }));
-                docChildren.push(new Paragraph({ text: "" }));
-                docChildren.push(new Paragraph({
-                    text: "__________________________________________________________________________",
-                    spacing: { after: 100 },
-                }));
+                sectionMd += `\n\n\n__________________________________________________________________________\n\n`;
             }
-            else if (q.type === QuestionType.FILL_IN_BLANK) {
-                // Usually the blank is inside the text, but we can add a line if needed.
-                // Assuming the question content already contains blanks like "____".
-            }
-            docChildren.push(new Paragraph({ text: "" })); // Spacer
+            sectionMd += `\n`; // Spacer between questions
         });
+        return sectionMd;
     }
 }

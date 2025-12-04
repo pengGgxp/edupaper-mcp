@@ -5,12 +5,13 @@ export enum QuestionType {
   FILL_IN_BLANK = "fill_in_blank",
   SHORT_ANSWER = "short_answer",
   NOUN_EXPLANATION = "noun_explanation",
+  CALCULATION = "calculation",
 }
 
 export interface Question {
   id?: string;
   type: QuestionType;
-  content: string;
+  content: string; // For math, this can be the text description
   options?: string[]; // For choice questions
   answer?: string; // For reference/grading (optional in student paper)
   points?: number;
@@ -19,7 +20,6 @@ export interface Question {
 export interface ExamConfig {
   title: string;
   topic: string;
-  difficulty: "easy" | "medium" | "hard";
   questionCounts?: {
     [key in QuestionType]?: number;
   };

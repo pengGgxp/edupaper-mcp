@@ -6,4 +6,5 @@ export var QuestionType;
     QuestionType["FILL_IN_BLANK"] = "fill_in_blank";
     QuestionType["SHORT_ANSWER"] = "short_answer";
     QuestionType["NOUN_EXPLANATION"] = "noun_explanation";
+    QuestionType["CALCULATION"] = "calculation";
 })(QuestionType || (QuestionType = {}));
