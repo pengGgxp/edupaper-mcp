@@ -7,7 +7,7 @@ import { QuestionType } from "./types.js";
 import { Uploader } from "./services/uploader.js";
 const server = new McpServer({
     name: "edupaper-mcp",
-    version: "1.0.5",
+    version: "1.0.6",
 });
 // Define Question Schema for Zod validation
 const QuestionSchema = z.object({

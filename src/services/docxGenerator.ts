@@ -158,11 +158,20 @@ export class DocxGenerator {
     return sectionMd;
   }
 
+  private static normalizeLatex(text: string): string {
+    // Replace all double backslashes with single backslash
+    // This handles cases like \\vec -> \vec, \\alpha -> \alpha, etc.
+    return text.replace(/\\\\/g, "\\");
+  }
+
   private static ensureMathDelimitersSpaces(text: string): string {
+    // 0. Normalize LaTeX commands (e.g. \\vec -> \vec)
+    let processed = this.normalizeLatex(text);
+
     // 1. Replace $$ with a placeholder to protect them
     const BLOCK_MATH_PLACEHOLDER = "___BLOCK_MATH_DD___";
     // Use split/join for replacing all occurrences safely
-    let processed = text.split("$$").join(BLOCK_MATH_PLACEHOLDER);
+    processed = text.split("$$").join(BLOCK_MATH_PLACEHOLDER);
 
     // 2. Handle single $
     // Add space before $ if not present (and not at start)
